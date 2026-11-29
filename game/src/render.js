@@ -264,7 +264,7 @@
 
   function drawJoints(g, showStressMap, timeMs) {
     PH.joints.forEach(function (j) {
-      if (j.broken) return;
+      if (j.broken) { drawSnapMark(g, j); return; }
       var color = ST.loadColor(j.load || 0, timeMs);
       g.save();
       if (showStressMap || (j.load || 0) >= 0.5) {
@@ -290,6 +290,43 @@
       }
       g.restore();
     });
+  }
+
+  // A snapped joint stays visible without the banner: a big red glow, a
+  // jagged crack starburst and a bold ring + cross at the break point.
+  // The angles are seeded from the joint id, so a capture replays the
+  // same crack. At 768x480 the glow is ~28 px across — it reads.
+  function drawSnapMark(g, j) {
+    var x = j.point.x, y = j.point.y;
+    g.save();
+    var glow = g.createRadialGradient(x, y, 2, x, y, 46);
+    glow.addColorStop(0, 'rgba(230,40,20,0.85)');
+    glow.addColorStop(0.55, 'rgba(230,40,20,0.35)');
+    glow.addColorStop(1, 'rgba(230,40,20,0)');
+    g.fillStyle = glow;
+    g.beginPath(); g.arc(x, y, 46, 0, Math.PI * 2); g.fill();
+    // Crack spokes: dark zig-zags radiating from the break.
+    var rnd = P.mulberry32(j.id * 7919 + 13);
+    g.strokeStyle = 'rgba(60,8,4,0.95)';
+    g.lineWidth = 4;
+    for (var i = 0; i < 5; i++) {
+      var a = rnd() * Math.PI * 2, r1 = 12 + rnd() * 6, r2 = 26 + rnd() * 12;
+      var mx = x + Math.cos(a + 0.5) * ((r1 + r2) / 2), my = y + Math.sin(a + 0.5) * ((r1 + r2) / 2);
+      g.beginPath();
+      g.moveTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1);
+      g.lineTo(mx, my);
+      g.lineTo(x + Math.cos(a) * r2, y + Math.sin(a) * r2);
+      g.stroke();
+    }
+    // Bold ring + cross at the break point.
+    g.strokeStyle = '#e62814';
+    g.lineWidth = 5;
+    g.beginPath(); g.arc(x, y, 13, 0, Math.PI * 2); g.stroke();
+    g.beginPath();
+    g.moveTo(x - 8, y - 8); g.lineTo(x + 8, y + 8);
+    g.moveTo(x + 8, y - 8); g.lineTo(x - 8, y + 8);
+    g.stroke();
+    g.restore();
   }
 
   function drawWind(g) {

@@ -28,6 +28,7 @@
   var nextJointId = 1;
   var windForce = 0;           // current lateral wind, px-force units
   var tremorAmp = 0;           // current ground shake amplitude
+  var simSteps = 0;            // fixed 1/60 s steps since createWorld
 
   function snap(v) { return Math.round(v / GRID) * GRID; }
 
@@ -44,7 +45,7 @@
     world = engine.world;
     parts = []; joints = []; anchors = []; debris = [];
     cart = null; nextPartId = 1; nextJointId = 1;
-    windForce = 0; tremorAmp = 0;
+    windForce = 0; tremorAmp = 0; simSteps = 0;
 
     // Static terrain: near cliff block, far cliff block, chasm floor (river bed).
     var cliffOpts = { isStatic: true, friction: 0.9, restitution: 0 };
@@ -376,6 +377,7 @@
       });
     }
     M.Engine.update(engine, 1000 / 60);
+    simSteps++;
     driveCart();
     // Debris that fell into the river is done: remove it so the world stays light.
     for (var i = debris.length - 1; i >= 0; i--) {
@@ -403,5 +405,6 @@
     get cart() { return cart; },
     get debris() { return debris; },
     get windForce() { return windForce; },
+    get simSeconds() { return simSteps / 60; },
   };
 })();

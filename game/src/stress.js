@@ -40,12 +40,13 @@
   var CART_FACTOR = 3;
 
   var firstSnap = null;   // {joint, time} of the run's first snap, or null
+  var snapLog = [];       // every snap this run: {joint, load, time}
   var worstJoint = null;  // the live joint carrying the highest load ratio
   var worstLoad = 0;
   var peakPreSnapLoad = 0; // highest worst-load seen before any snap
 
   function resetStress() {
-    firstSnap = null; worstJoint = null; worstLoad = 0; peakPreSnapLoad = 0;
+    firstSnap = null; snapLog = []; worstJoint = null; worstLoad = 0; peakPreSnapLoad = 0;
   }
 
   // World position of a constraint's bodyA anchor point.
@@ -99,7 +100,11 @@
       j = joints[i];
       if (j.broken || j.load < 1) continue;
       var p = PH.breakJoint(j);
-      if (!firstSnap) firstSnap = { joint: j, point: p, time: performance.now() };
+      // Snap time in simulation seconds since the world was created — the
+      // same number in live play and in a synchronous staged capture,
+      // where wall-clock time barely advances between steps.
+      if (!firstSnap) firstSnap = { joint: j, point: p, time: PH.simSeconds };
+      snapLog.push({ joint: j, load: j.load, time: PH.simSeconds });
       snapped.push(j);
       if (onSnap) onSnap(j, p);
     }
@@ -144,13 +149,27 @@
     return jointName(joint) + ' SNAPPED — add a brace';
   }
 
+  // One concrete fix per snapped joint, for the snap report: short, in our
+  // own words, naming what the joint needs — a brace above it, a stronger
+  // member, or a second cable.
+  function fixHint(joint) {
+    if (!joint) return '';
+    if (joint.cable) return 'cable gave way under tension — add a second cable';
+    var worn = (joint.partA && joint.partA.condition === 'worn') ||
+      (joint.partB && joint.partB.condition === 'worn');
+    if (worn) return 'the worn beam gave way — replace it with steel';
+    return 'tore under bending — add a diagonal brace above it';
+  }
+
   window.CantileverStress = {
     resetStress: resetStress,
     updateStress: updateStress,
     loadColor: loadColor,
     jointName: jointName,
     failureAdvice: failureAdvice,
+    fixHint: fixHint,
     get firstSnap() { return firstSnap; },
+    get snapLog() { return snapLog; },
     get worstJoint() { return worstJoint; },
     get worstLoad() { return worstLoad; },
     get peakPreSnapLoad() { return peakPreSnapLoad; },

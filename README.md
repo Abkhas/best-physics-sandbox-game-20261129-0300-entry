@@ -91,6 +91,22 @@ mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 ![Test — the cart crossing under load, joints in amber](screenshots/03-test.jpg)
 ![Sandbox — free building without a budget](screenshots/04-sandbox.jpg)
 
+## v2 — trial cards, snap report, visible snap
+
+- **Trial card** (top-left, under the contract): a per-contract checklist
+  (cart crosses · under budget · no joint snaps), stars earned out of three,
+  and parts used against par. It grades itself live as the trial runs.
+- **Snap report** (right side): after a failure, one row per failed joint
+  with peak load %, snap time in sim-seconds, and one concrete fix
+  ("the worn beam gave way — replace it with steel").
+- **Visible snap**: a snapped joint now keeps a big red glow, a jagged
+  crack starburst and a bold ring + cross at the break point, so the failure
+  reads at 768 px without the banner. The banner moved below the stats row
+  so it never covers the budget readout.
+- **Four different moments**: cover = snap + snap report; build = half-truss
+  + trial card; test = all-green + stars earned; sandbox = wrecking ball
+  mid-swing + Jenga tower mid-topple.
+
 ## Files
 
 - `game/index.html` + `game/src/` — the game itself

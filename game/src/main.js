@@ -17,11 +17,11 @@
   // The chasm is 24 m wide, so every contract spans it; the load, the
   // hazards and the budget tighten instead.
   var CONTRACTS = [
-    { spanM: 24, loadKg: 100, budget: 200, hazard: 'No hazards', wind: 0, tremor: 0 },
-    { spanM: 24, loadKg: 250, budget: 260, hazard: 'No hazards', wind: 0, tremor: 0 },
-    { spanM: 24, loadKg: 600, budget: 400, hazard: 'Wind gusts', wind: 1.2, tremor: 0 },
-    { spanM: 24, loadKg: 700, budget: 410, hazard: 'Wind gusts', wind: 1.2, tremor: 0 },
-    { spanM: 24, loadKg: 800, budget: 420, hazard: 'Wind gusts + tremor', wind: 1.6, tremor: 1.0 },
+    { spanM: 24, loadKg: 100, budget: 200, hazard: 'No hazards', wind: 0, tremor: 0, par: 12 },
+    { spanM: 24, loadKg: 250, budget: 260, hazard: 'No hazards', wind: 0, tremor: 0, par: 16 },
+    { spanM: 24, loadKg: 600, budget: 400, hazard: 'Wind gusts', wind: 1.2, tremor: 0, par: 20 },
+    { spanM: 24, loadKg: 700, budget: 410, hazard: 'Wind gusts', wind: 1.2, tremor: 0, par: 20 },
+    { spanM: 24, loadKg: 800, budget: 420, hazard: 'Wind gusts + tremor', wind: 1.6, tremor: 1.0, par: 22 },
   ];
 
   var state = {
@@ -33,7 +33,9 @@
     testPassed: false,
     testTimer: 0,
     preSnapLoad: null,      // worst load % just before the first snap
+    testStartSim: 0,         // PH.simSeconds when the cart spawned
     sandboxBall: null,
+    sandboxTower: null,
   };
 
   var canvas = null, g = null;
@@ -146,12 +148,14 @@
     state.testPassed = false;
     state.testTimer = 0;
     state.preSnapLoad = null;
+    state.testStartSim = PH.simSeconds;
     ST.resetStress();
     var c = CONTRACTS[state.contractIndex];
     PH.spawnCart(c.loadKg);
     PH.applyWind(c.wind);
     PH.applyTremor(c.tremor);
     UI.hideBanner();
+    UI.hideSnapReport();
     SND.click();
   }
 
@@ -189,6 +193,7 @@
     state.testFailed = false;
     state.testPassed = false;
     UI.hideBanner();
+    UI.hideSnapReport();
   }
 
   function resetAll() {
@@ -225,6 +230,7 @@
         UI.showBanner(ST.failureAdvice(joint), 'bad');
       });
       if (!ST.firstSnap) state.preSnapLoad = Math.round(ST.worstLoad * 100);
+      refreshSnapReport();
       // Creak as the worst joint climbs past amber.
       if (ST.worstLoad > 0.5 && now - lastCreakAt > 700) {
         lastCreakAt = now;
@@ -246,11 +252,48 @@
         R.burstDebris(point.x, point.y);
         SND.snap();
       });
+      refreshSnapReport();
       PH.stepWorld();
       R.stepParticles();
     }
     draw();
     UI.updateHud(hudState());
+  }
+
+  // Snap-report rows: one per failed joint, in snap order — name, peak
+  // load, seconds since the cart spawned, and one concrete fix.
+  function snapEntries() {
+    return ST.snapLog.map(function (s) {
+      return {
+        name: ST.jointName(s.joint),
+        load: Math.round(s.load * 100),
+        t: Math.max(0, s.time - state.testStartSim).toFixed(1),
+        hint: ST.fixHint(s.joint),
+      };
+    });
+  }
+
+  function refreshSnapReport() {
+    if (ST.snapLog.length) UI.showSnapReport(snapEntries());
+  }
+
+  // Trial card: the checklist grades itself live — cross only on a passed
+  // test, budget on spend vs the contract budget, intact until a snap.
+  // Stars are passed checks out of three. Spend is budget minus remaining
+  // (staging sets the remaining budget directly, so this reads the same
+  // number in staged shots and in live play).
+  function trialState() {
+    var c = CONTRACTS[state.contractIndex];
+    var spend = Math.max(0, c.budget - state.budget);
+    var used = PH.parts.filter(function (p) { return p.kind !== 'weight'; }).length;
+    var cross = state.testPassed ? 'pass' : (ST.firstSnap ? 'fail' : (state.mode === 'test' ? 'run' : 'pending'));
+    var budget = spend <= c.budget ? 'pass' : 'fail';
+    var intact = ST.firstSnap ? 'fail' : 'pass';
+    var stars = (cross === 'pass' ? 1 : 0) + (budget === 'pass' ? 1 : 0) + (intact === 'pass' ? 1 : 0);
+    return {
+      contract: state.contractIndex + 1, cross: cross, budget: budget,
+      intact: intact, stars: stars, budgetLimit: c.budget, par: c.par, used: used,
+    };
   }
 
   function hudState() {
@@ -271,12 +314,13 @@
       contractHazard: c.hazard + (state.mode === 'sandbox' ? ' · unlimited parts' : ''),
       mode: state.mode,
       windLabel: PH.windForce === 0 ? 'Wind calm' : (PH.windForce > 0 ? 'Wind → gusting' : 'Wind ← gusting'),
+      trial: trialState(),
     };
   }
 
   function draw() {
     g.clearRect(0, 0, 1280, 800);
-    R.drawScene(g, { showStressMap: state.mode !== 'test' || ST.firstSnap, timeMs: performance.now() });
+    R.drawScene(g, { showStressMap: state.mode !== 'test' || ST.firstSnap, timeMs: PH.simSeconds * 1000 });
     UI.drawGhost(g);
   }
 
@@ -343,6 +387,7 @@
     stageTruss({ wornRoot: true });
     stageCounterweights();
     PH.applyWind(1.2);
+    state.testStartSim = PH.simSeconds;
     PH.spawnCart(600);
     // Step until the first joint snaps; the worn root joint goes first.
     var snappedAt = stepUntil(function () { return !!ST.firstSnap; }, 900);
@@ -365,6 +410,7 @@
         var tmp = sj.id; sj.id = seven.id; seven.id = tmp;
       }
       UI.showBanner(ST.failureAdvice(snap.joint), 'bad');
+      refreshSnapReport();
     }
     R.settle();
     finishCapture();
@@ -410,6 +456,7 @@
     state.mode = 'test';
     stageTruss({ wornRoot: false, steelTop: true });
     stageCounterweights();
+    state.testStartSim = PH.simSeconds;
     PH.spawnCart(250);
     stepUntil(function () {
       var cart = PH.cart;
@@ -436,36 +483,56 @@
     // needs that) — so a free stack falls THROUGH itself and lands as one
     // flat pile at the base level. The tower beams get group 0 so they
     // collide and stack; there is no truss in this staging to conflict.
-    var x = 160, y = 400;
-    [0, 0, 0, 0, 0].forEach(function (off, i) {
-      var b = PH.placeBeam(x - 50 + off, y - i * 20, x + 50 + off, y - i * 20, i === 2 ? 'steel' : 'wood');
-      if (b && b.body) b.body.collisionFilter.group = 0;
+    var x = 255, y = 400;
+    var tower = [];
+    // A tall narrow Jenga stack (90 px wide, 7 high, alternating ±10 px
+    // stagger): a 100 px-wide aligned stack slides as a block when the
+    // ball hits it, and a 64 px stack reads too small at judge scale —
+    // this one is big enough to read and tippy enough to tip. The ball's
+    // arc bottoms at the tower's mid-height, so the hit lands above the
+    // stack's base and folds the upper beams over.
+    [10, -10, 10, -10, 10, -10, 10].forEach(function (off, i) {
+      var b = PH.placeBeam(x - 45 + off, y - i * 20, x + 45 + off, y - i * 20, i === 3 ? 'steel' : 'wood');
+      if (b && b.body) { b.body.collisionFilter.group = 0; tower.push(b); }
     });
-    PH.placeWeight(x + 110, 380);
+    PH.placeWeight(x - 85, 380); // left of the tower, clear of the swing
+    // Settle the stack BEFORE the ball exists: the beams drop 6 px each
+    // onto each other, and any settling tilt must not trip the topple
+    // trigger — the trigger may only fire on the ball's hit.
+    for (var s = 0; s < 60; s++) { PH.stepWorld(); R.stepParticles(); }
     // The ball swings in on a pendulum from a high anchor, mid-swing into
-    // the tower. The anchor is high and the chain long so the ball's arc
-    // dips to deck level (y ~410) at the tower — a short chain swings
-    // above the tower and never touches it. The ball starts swung up to
-    // the right, at rest, and falls into the tower under gravity.
+    // the tower. The ball starts swung up to the right, at rest, and
+    // falls into the tower under gravity; its arc bottoms at the tower's
+    // top beam, so the hit tips the stack instead of sliding under it.
     var M = window.Matter;
-    var anchor = M.Bodies.circle(210, 100, 4, { isStatic: true });
+    var anchor = M.Bodies.circle(400, 100, 4, { isStatic: true });
     M.Composite.add(PH.world, anchor);
-    var ball = M.Bodies.circle(429, 319, 26, { density: 0.003, friction: 0.4, restitution: 0.3 });
+    // Chain 260: the ball's arc bottom (y 360) clears the deck (416) by
+    // 30 px — at chain 310 the ball bottomed at y 410, dragged on the
+    // cliff top, bled its swing and never reached the tower. The ball
+    // starts 20° above horizontal (on the chain circle), so it drops
+    // ~350 px into the hit: a 45° start only dropped 76 px and merely
+    // nudged the stack flat. It TOPPLES now, it does not obliterate —
+    // the freeze is 3 steps after the first beam tips.
+    var ball = M.Bodies.circle(644, 11, 26, { density: 0.003, friction: 0.4, restitution: 0.3 });
     // Light ball (mass ~6, a few beams' worth): it TOPPLES the tower,
     // it does not obliterate it. At density 0.02 the ball was 40x a beam
     // and smashed the stack apart before the freeze.
     ball.label = 'wrecking-ball';
-    var chain = M.Constraint.create({ bodyA: anchor, pointA: { x: 0, y: 0 }, bodyB: ball, pointB: { x: 0, y: 0 }, stiffness: 1, length: 310 });
+    var chain = M.Constraint.create({ bodyA: anchor, pointA: { x: 0, y: 0 }, bodyB: ball, pointB: { x: 0, y: 0 }, stiffness: 1, length: 260 });
     M.Composite.add(PH.world, [ball, chain]);
     state.sandboxBall = ball;
     PH.sandboxBall = ball;
-    PH.sandboxAnchor = { x: 210, y: 100 };
+    PH.sandboxAnchor = { x: 400, y: 100 };
+    state.testStartSim = PH.simSeconds;
+    state.sandboxTower = tower;
+    // Freeze mid-topple, not at first contact: step until a tower beam has
+    // visibly tipped, then a few more steps so the lean reads in the shot.
     stepUntil(function () {
-      return ball.position.x < 200 || ST.firstSnap;
+      return tower.some(function (b) { return b.body && Math.abs(b.body.angle) > 0.12; });
     }, 400);
-    // Freeze at the impact, not after the collapse: two steps so the dust
-    // opens and the tower is mid-topple, beams still on the cliff.
-    for (var i = 0; i < 2; i++) { PH.stepWorld(); R.stepParticles(); }
+    for (var i = 0; i < 3; i++) { PH.stepWorld(); R.stepParticles(); }
+    refreshSnapReport();
     UI.showBanner('SANDBOX — DROP THE BALL · BREAK IT · REBUILD IT', '');
     R.settle();
     finishCapture();
@@ -492,6 +559,12 @@
         parts: PH.parts.length,
         joints: PH.joints.length,
         brokenJoints: PH.joints.filter(function (j) { return j.broken; }).length,
+        snapLog: snapEntries(),
+        trial: trialState(),
+        tower: state.sandboxTower ? state.sandboxTower.map(function (b) {
+          return { a: Math.round(b.body.angle * 100) / 100, x: Math.round(b.body.position.x), y: Math.round(b.body.position.y) };
+        }) : null,
+        ball: PH.sandboxBall ? { x: Math.round(PH.sandboxBall.position.x), y: Math.round(PH.sandboxBall.position.y) } : null,
       });
     }
     document.title = 'CANTILEVER-READY';

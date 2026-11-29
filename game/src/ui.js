@@ -33,6 +33,25 @@
       '<div class="panel-line small" id="contract-hazard">No hazards</div>';
     root.appendChild(el.contract);
 
+    // Below the contract: the trial card — the checklist, stars and par
+    // for this contract. It is the build-break-improve loop made visible:
+    // every trial grades itself as it runs.
+    el.trial = div('panel trial');
+    el.trial.innerHTML = '<div class="panel-title trial-title" id="trial-title">TRIAL CARD</div>' +
+      '<div class="trial-row" id="trial-cross">○ Cart crosses the chasm</div>' +
+      '<div class="trial-row" id="trial-budget">○ Under budget</div>' +
+      '<div class="trial-row" id="trial-intact">○ No joint snaps</div>' +
+      '<div class="trial-stars" id="trial-stars">☆☆☆ · 0 / 3 STARS</div>' +
+      '<div class="trial-par" id="trial-par">PAR 12 PARTS · USED 0</div>';
+    root.appendChild(el.trial);
+
+    // Right side, below the stats: the snap report — one row per failed
+    // joint, with its peak load, snap time and a concrete fix. Hidden
+    // until the first joint snaps.
+    el.report = div('panel report');
+    el.report.style.display = 'none';
+    root.appendChild(el.report);
+
     // Top-right: budget / span / load, the must-read numbers.
     el.stats = div('panel stats');
     el.stats.innerHTML =
@@ -117,10 +136,46 @@
     el.banner.style.display = 'none';
   }
 
+  // Snap report: one row per failed joint — name, peak load, snap time,
+  // and one concrete fix. Entries arrive in snap order; the panel caps at
+  // the first four so it never covers the scene.
+  function showSnapReport(entries) {
+    if (!entries || !entries.length) return;
+    var html = '<div class="panel-title report-title">SNAP REPORT — ' +
+      entries.length + (entries.length === 1 ? ' JOINT' : ' JOINTS') + ' FAILED</div>';
+    entries.slice(0, 4).forEach(function (e) {
+      html += '<div class="report-row"><span class="report-joint">' + e.name +
+        ' · ' + e.load + '% · t+' + e.t + 's</span><span class="report-hint">' + e.hint + '</span></div>';
+    });
+    el.report.innerHTML = html;
+    el.report.style.display = 'block';
+  }
+
+  function hideSnapReport() {
+    el.report.style.display = 'none';
+  }
+
+  // Trial card: checklist marks (✓ passed, ✗ failed, … running, ○ not yet),
+  // stars earned out of three, and parts used against par.
+  function updateTrial(t) {
+    if (!t) return;
+    var mark = { pass: '✓', fail: '✗', run: '…', pending: '○' };
+    document.getElementById('trial-title').textContent = 'TRIAL CARD — CONTRACT ' + t.contract;
+    document.getElementById('trial-cross').textContent = mark[t.cross] + ' Cart crosses the chasm';
+    document.getElementById('trial-budget').textContent = mark[t.budget] + ' Under $' + t.budgetLimit + ' budget';
+    document.getElementById('trial-intact').textContent = mark[t.intact] + ' No joint snaps';
+    var stars = '';
+    for (var i = 0; i < 3; i++) stars += i < t.stars ? '★' : '☆';
+    document.getElementById('trial-stars').textContent = stars + ' · ' + t.stars + ' / 3 STARS';
+    document.getElementById('trial-par').textContent = 'PAR ' + t.par + ' PARTS · USED ' + t.used;
+  }
+
   // HUD numbers, called every frame (cheap text updates only on change).
   var lastHud = '';
   function updateHud(state) {
-    var key = [state.budget, state.spanM, state.loadPct, state.worstJoint, state.contractIndex].join('|');
+    var t = state.trial || {};
+    var key = [state.budget, state.spanM, state.loadPct, state.worstJoint, state.contractIndex,
+      t.cross, t.budget, t.intact, t.stars, t.used].join('|');
     if (key === lastHud) return;
     lastHud = key;
     document.getElementById('stat-budget').textContent = money(state.budget);
@@ -131,8 +186,9 @@
     document.getElementById('contract-goal').textContent =
       'SPAN ' + state.contractSpan + ' m · HOLD ' + state.contractLoad + ' kg';
     document.getElementById('contract-hazard').textContent = state.contractHazard;
-    document.getElementById('mode-label').textContent = state.mode === 'sandbox' ? 'SANDBOX MODE' : 'BUILD MODE';
+    document.getElementById('mode-label').textContent = state.mode === 'sandbox' ? 'SANDBOX MODE' : state.mode === 'test' ? 'TEST MODE' : 'BUILD MODE';
     document.getElementById('wind-label').textContent = state.windLabel;
+    updateTrial(state.trial);
   }
 
   // ---- mouse placement ----------------------------------------------
@@ -222,6 +278,9 @@
     updateHud: updateHud,
     showBanner: showBanner,
     hideBanner: hideBanner,
+    showSnapReport: showSnapReport,
+    hideSnapReport: hideSnapReport,
+    updateTrial: updateTrial,
     selectPart: selectPart,
     drawGhost: drawGhost,
     get selected() { return selected; },
