@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CANTILEVER — Build out. Hold the load.</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #1a120c; }
+  #stage { position: relative; width: 1280px; height: 800px; margin: 0 auto; }
+  #game { display: block; width: 1280px; height: 800px; cursor: crosshair; }
+  #ui { position: absolute; inset: 0; pointer-events: none; font-family: system-ui, sans-serif; }
+  .panel {
+    position: absolute; background: rgba(24, 14, 8, 0.82); color: #fff8ec;
+    border: 2px solid rgba(255, 220, 160, 0.55); border-radius: 10px;
+    padding: 10px 14px; text-shadow: 0 1px 2px rgba(0,0,0,0.8);
+  }
+  .contract { top: 12px; left: 12px; }
+  .panel-title { font-size: 26px; font-weight: 800; letter-spacing: 1px; }
+  .panel-line { font-size: 20px; font-weight: 700; margin-top: 2px; }
+  .panel-line.small { font-size: 15px; font-weight: 600; color: #ffd9a0; }
+  .stats { top: 12px; right: 12px; display: flex; gap: 18px; }
+  .stat { display: flex; flex-direction: column; align-items: flex-end; }
+  .stat-label { font-size: 13px; font-weight: 700; letter-spacing: 1px; color: #ffd9a0; }
+  .stat-value { font-size: 26px; font-weight: 800; line-height: 1.1; }
+  .banner {
+    position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+    background: rgba(24, 14, 8, 0.88); color: #fff; border: 2px solid #e8b020;
+    border-radius: 10px; padding: 10px 18px; font-size: 22px; font-weight: 800;
+    text-align: center; max-width: 640px; text-shadow: 0 1px 2px rgba(0,0,0,0.8);
+  }
+  .banner.bad { border-color: #d63020; background: rgba(90, 12, 6, 0.9); }
+  .banner.good { border-color: #4aa04a; background: rgba(16, 70, 22, 0.9); }
+  .banner.warn { border-color: #e8b020; }
+  .toolbar {
+    position: absolute; left: 12px; right: 12px; bottom: 10px;
+    display: flex; gap: 8px; pointer-events: auto;
+  }
+  .tool {
+    flex: 1; background: rgba(24, 14, 8, 0.85); color: #fff8ec;
+    border: 2px solid rgba(255, 220, 160, 0.5); border-radius: 10px;
+    padding: 8px 4px; cursor: pointer; font-family: inherit;
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+  }
+  .tool:hover { border-color: #ffd9a0; }
+  .tool.active { background: #b35c12; border-color: #ffd9a0; }
+  .tool-name { font-size: 17px; font-weight: 800; }
+  .tool-cost { font-size: 13px; color: #ffd9a0; }
+  .tool.test { flex: 1.6; background: #d35400; border-color: #ffd9a0; }
+  .tool.test .tool-name { font-size: 20px; }
+  .mode {
+    position: absolute; left: 12px; bottom: 92px; font-size: 15px;
+    font-weight: 700; padding: 6px 12px;
+  }
+  #debug { display: none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game" width="1280" height="800"></canvas>
+  <div id="ui"></div>
+</div>
+<div id="debug"></div>
+<script src="vendor/matter.min.js"></script>
+<script src="src/parts.js"></script>
+<script src="src/physics.js"></script>
+<script src="src/stress.js"></script>
+<script src="src/render.js"></script>
+<script src="src/ui.js"></script>
+<script src="src/sound.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>
